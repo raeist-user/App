@@ -26,12 +26,13 @@ jobs:
           android {
             namespace 'my.diary'
             compileSdk 34
-            defaultConfig { applicationId 'my.diary'; minSdk 23; targetSdk 34; versionCode 1; versionName '1.0' }
+            defaultConfig { applicationId 'my.diary'; minSdk 23; targetSdk 34; versionCode 2; versionName '2.0' }
             signingConfigs { debug { storeFile file('key.p12'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
             <application android:label="My Diary" android:theme="@android:style/Theme.Material.Light">
               <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
                 <intent-filter>
@@ -83,6 +84,7 @@ jobs:
               editor = null;
               LinearLayout p = page();
               button(p, "New entry", () -> open(-1));
+              button(p, "Sync to server", this::askSync);
               List<String> rows = new ArrayList<>();
               for (int i = notes.length() - 1; i >= 0; i--) {
                 JSONObject n = notes.optJSONObject(i);
@@ -94,6 +96,54 @@ jobs:
               list.setOnItemClickListener((a, v, pos, id) -> open(notes.length() - 1 - pos));
               p.addView(list);
             }
+
+            EditText field(LinearLayout p, String hint, String value) {
+              EditText e = new EditText(this);
+              e.setHint(hint);
+              e.setSingleLine(true);
+              e.setText(value);
+              p.addView(e);
+              return e;
+            }
+
+            void askSync() {
+              LinearLayout box = new LinearLayout(this);
+              box.setOrientation(LinearLayout.VERTICAL);
+              EditText url = field(box, "https://your-app.vercel.app", getPreferences(0).getString("url", ""));
+              EditText key = field(box, "Passcode", getPreferences(0).getString("key", ""));
+              new AlertDialog.Builder(this).setTitle("Sync").setView(box)
+                .setPositiveButton("Upload", (d, w) -> {
+                  String u = url.getText().toString().trim().replaceAll("/+$", "");
+                  String k = key.getText().toString().trim();
+                  getPreferences(0).edit().putString("url", u).putString("key", k).apply();
+                  upload(u, k, notes.toString());
+                })
+                .setNegativeButton("Cancel", null).show();
+            }
+
+            void upload(String url, String key, String body) {
+              toast("Syncing...");
+              new Thread(() -> {
+                String result;
+                try {
+                  if (!url.startsWith("https://")) throw new Exception("Address must start with https://");
+                  java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url + "/api/notes").openConnection();
+                  c.setConnectTimeout(30000);
+                  c.setReadTimeout(30000);
+                  c.setRequestMethod("POST");
+                  c.setRequestProperty("Content-Type", "application/json");
+                  c.setRequestProperty("x-sync-key", key);
+                  c.setDoOutput(true);
+                  try (java.io.OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+                  int code = c.getResponseCode();
+                  result = code == 200 ? "Synced!" : "Server error " + code;
+                } catch (Exception e) { result = "Failed: " + e.getMessage(); }
+                String message = result;
+                runOnUiThread(() -> toast(message));
+              }).start();
+            }
+
+            void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 
             void open(int index) {
               current = index;
