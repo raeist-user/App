@@ -26,13 +26,14 @@ jobs:
           android {
             namespace 'my.diary'
             compileSdk 34
-            defaultConfig { applicationId 'my.diary'; minSdk 23; targetSdk 34; versionCode 2; versionName '2.0' }
+            defaultConfig { applicationId 'my.diary'; minSdk 26; targetSdk 34; versionCode 3; versionName '3.0' }
             signingConfigs { debug { storeFile file('key.p12'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
           }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
             <application android:label="My Diary" android:theme="@android:style/Theme.Material.Light">
               <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
                 <intent-filter>
@@ -81,10 +82,12 @@ jobs:
             }
 
             void showList() {
+              leaveChat();
               editor = null;
               LinearLayout p = page();
               button(p, "New entry", () -> open(-1));
               button(p, "Sync to server", this::askSync);
+              button(p, "Chat room", this::askJoin);
               List<String> rows = new ArrayList<>();
               for (int i = notes.length() - 1; i >= 0; i--) {
                 JSONObject n = notes.optJSONObject(i);
@@ -143,6 +146,167 @@ jobs:
               }).start();
             }
 
+            boolean chatting;
+            int session;
+            String lastChat = "";
+            JSONArray messages = new JSONArray();
+            ArrayAdapter<String> chatAdapter;
+            android.media.MediaRecorder recorder;
+            Button voice;
+            final android.os.Handler handler = new android.os.Handler();
+
+            void askJoin() {
+              LinearLayout box = new LinearLayout(this);
+              box.setOrientation(LinearLayout.VERTICAL);
+              EditText name = field(box, "Display name", getPreferences(0).getString("name", ""));
+              EditText url = field(box, "https://your-app.vercel.app", getPreferences(0).getString("url", ""));
+              EditText key = field(box, "Chat passcode", getPreferences(0).getString("chatkey", ""));
+              new AlertDialog.Builder(this).setTitle("Join chat").setView(box)
+                .setPositiveButton("Join", (d, w) -> {
+                  String n = name.getText().toString().trim();
+                  String u = url.getText().toString().trim().replaceAll("/+$", "");
+                  if (n.isEmpty() || !u.startsWith("https://")) { toast("Enter a name and an https:// address"); return; }
+                  getPreferences(0).edit().putString("name", n).putString("url", u)
+                    .putString("chatkey", key.getText().toString().trim()).apply();
+                  showChat();
+                })
+                .setNegativeButton("Cancel", null).show();
+            }
+
+            void showChat() {
+              LinearLayout p = page();
+              button(p, "Leave", this::showList);
+              ListView list = new ListView(this);
+              list.setStackFromBottom(true);
+              list.setTranscriptMode(ListView.TRANSCRIPT_MODE_NORMAL);
+              chatAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+              list.setAdapter(chatAdapter);
+              list.setOnItemClickListener((a, v, pos, id) -> play(messages.optJSONObject(pos)));
+              p.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+              EditText input = field(p, "Message", "");
+              button(p, "Send", () -> {
+                String text = input.getText().toString().trim();
+                if (text.isEmpty()) return;
+                input.setText("");
+                send("text", text);
+              });
+              voice = button(p, "Record voice", this::toggleRecording);
+              chatting = true;
+              lastChat = "";
+              poll(++session);
+            }
+
+            void leaveChat() {
+              stopRecording(false);
+              chatting = false;
+              session++;
+            }
+
+            String http(String query, String body) throws Exception {
+              String url = getPreferences(0).getString("url", "") + "/api/chat" + query;
+              java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+              c.setConnectTimeout(30000);
+              c.setReadTimeout(30000);
+              c.setRequestProperty("x-chat-key", getPreferences(0).getString("chatkey", ""));
+              if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (java.io.OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+              }
+              if (c.getResponseCode() != 200) throw new Exception("Server error " + c.getResponseCode());
+              try (Scanner in = new Scanner(c.getInputStream(), "UTF-8")) {
+                return in.useDelimiter("\\A").hasNext() ? in.next() : "";
+              }
+            }
+
+            void poll(int mine) {
+              new Thread(() -> {
+                String result = null, error = null;
+                try { result = http("", null); } catch (Exception e) { error = e.getMessage(); }
+                String r = result, err = error;
+                runOnUiThread(() -> {
+                  if (mine != session) return;
+                  if (err != null) toast(err);
+                  else if (!r.equals(lastChat)) show(r);
+                  handler.postDelayed(() -> { if (mine == session) poll(mine); }, err == null ? 3000 : 10000);
+                });
+              }).start();
+            }
+
+            void show(String json) {
+              try { messages = new JSONArray(json); } catch (JSONException e) { return; }
+              lastChat = json;
+              chatAdapter.setNotifyOnChange(false);
+              chatAdapter.clear();
+              for (int i = 0; i < messages.length(); i++) {
+                JSONObject m = messages.optJSONObject(i);
+                chatAdapter.add(m.optString("name") + "\n" + (m.optBoolean("voice") ? "\u25B6 Voice message (tap)" : m.optString("text")));
+              }
+              chatAdapter.notifyDataSetChanged();
+            }
+
+            void send(String type, String value) {
+              String name = getPreferences(0).getString("name", "");
+              new Thread(() -> {
+                try { http("", new JSONObject().put("name", name).put(type, value).toString()); }
+                catch (Exception e) { runOnUiThread(() -> toast("Not sent: " + e.getMessage())); }
+              }).start();
+            }
+
+            java.io.File audioFile(String name) { return new java.io.File(getCacheDir(), name); }
+
+            void toggleRecording() {
+              if (recorder != null) { stopRecording(true); return; }
+              if (checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
+                requestPermissions(new String[] {"android.permission.RECORD_AUDIO"}, 1);
+                return;
+              }
+              try {
+                recorder = new android.media.MediaRecorder();
+                recorder.setAudioSource(1);
+                recorder.setOutputFormat(2);
+                recorder.setAudioEncoder(3);
+                recorder.setAudioEncodingBitRate(32000);
+                recorder.setAudioSamplingRate(22050);
+                recorder.setMaxDuration(30000);
+                recorder.setOnInfoListener((r, what, extra) -> { if (what == 800) stopRecording(true); });
+                recorder.setOutputFile(audioFile("rec.m4a").getPath());
+                recorder.prepare();
+                recorder.start();
+                voice.setText("Stop and send");
+              } catch (Exception e) { stopRecording(false); toast("Could not record"); }
+            }
+
+            void stopRecording(boolean sendIt) {
+              if (recorder == null) return;
+              try {
+                recorder.stop();
+                if (sendIt) {
+                  byte[] data = java.nio.file.Files.readAllBytes(audioFile("rec.m4a").toPath());
+                  send("audio", android.util.Base64.encodeToString(data, 2));
+                }
+              } catch (Exception e) { toast("Recording failed"); }
+              recorder.release();
+              recorder = null;
+              voice.setText("Record voice");
+            }
+
+            void play(JSONObject m) {
+              if (m == null || !m.optBoolean("voice")) return;
+              new Thread(() -> {
+                try {
+                  byte[] data = android.util.Base64.decode(http("?id=" + m.optString("id"), null), 0);
+                  java.io.File f = audioFile("play.m4a");
+                  try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(data); }
+                  android.media.MediaPlayer player = new android.media.MediaPlayer();
+                  player.setDataSource(f.getPath());
+                  player.setOnCompletionListener(x -> x.release());
+                  player.prepare();
+                  player.start();
+                } catch (Exception e) { runOnUiThread(() -> toast("Could not play")); }
+              }).start();
+            }
+
             void toast(String text) { Toast.makeText(this, text, Toast.LENGTH_LONG).show(); }
 
             void open(int index) {
@@ -180,10 +344,13 @@ jobs:
 
             void store() { getPreferences(0).edit().putString("notes", notes.toString()).apply(); }
 
-            protected void onPause() { super.onPause(); save(); }
+            protected void onPause() { super.onPause(); save(); stopRecording(false); session++; }
+
+            protected void onResume() { super.onResume(); if (chatting) poll(++session); }
 
             public void onBackPressed() {
-              if (editor == null) super.onBackPressed();
+              if (chatting) showList();
+              else if (editor == null) super.onBackPressed();
               else { save(); showList(); }
             }
           }
