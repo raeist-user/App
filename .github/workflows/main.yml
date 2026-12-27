@@ -1,1 +1,145 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Write the app
+        run: |
+          mkdir -p app/src/main/java/my/diary
+          echo "MIIKJgIBAzCCCdAGCSqGSIb3DQEHAaCCCcEEggm9MIIJuTCCBcAGCSqGSIb3DQEHAaCCBbEEggWtMIIFqTCCBaUGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFBKyDXljYJw6k8Ru1pfGiRNWQREtAgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQuWocL3ErXDaVy3acX0FfCASCBNDyEIHgSdvAo5c962MNOOzAUlLfLN/mQYyWYwr8raUFoNdCwhhSi9NWZ9OEn8snpbRMV9DkMJSirqRLQJpcv9e05GBh4EiFYEUG/VRodHyMVQ4Oz3tbVvYqa3nRACdjmsU+07HXMhH10XAc1PI4WSdti2uOhqClwKpzKaM/hQx9RpQg+QA4lifNKSDW0s/kgnq6Fly+EJyGGalhpOeNQ0nud4VfP6Cks/hLHcfuFgM6h04Jm2AbG7RcZ7bIK5CZfB0z4h4GvzzHe782XVCNaZkJ1AqmIG+4YOpMCSzztOZjo1GFOFor0OQZsDlNwXnlPl8qQabnUPd78cpP+uuxIW5w2zgxUKHUGWzOzbCI3ukuJy9U4pQLeu2aSdSf66EqJcqkJQ5RioocwgbDxtl/Zmdz5TXS2QDba5eW1IJDohXAfZa/ahvGb/5zxti4jxl+GAYbmL8Xn5QJMzCVq4TZEjpVbOtccCp8KzzycVWxTw4q6Uc3t4M1gwSc3yNNdORw+9zStwfPGCcTTTCQwOqVisuv3e3AhDeqXXb/PL1fXshLF/xx4fFkDyc70cSe9wZnmQRiCIFDNL/Rta7+j7qUQNZs1U8Mq1Y6sRz7zln5LaoYQHCt9ar+JsHWPf6EiLjqavrmueh+0TzJzI+JmuY5mdFTkNcfVHkyzXNlh9cb4HPDkpAF+4g57WzsTyYu0vzRXwmK2g9Lfd8oCR0nfWIY3+shb18ruiZhEH+Rvq+XIHd1nBHbO9ASp5n9iZle3pNKI/S5dpcwv3eHu/k5I7c/iQDie3cT+6+t9JGPyKqnxm4GXNcpVJA7m1SUukIpI/hu7Hq2+ewykdr3LTersuTzQVKXHvULz8Wl4k/q5cm/38JDf//4UD8Ffb6Gfc7tjLzdQZNJkKsEsjJvNGEZznzvpjwRheJQrEoTQ04BSfVBV81ylOsX1efqAln0a1hGG7CR2zCYeB1UeJGyGvAVNpoEspr2DAsYX+yQ3MkiJSpLae120fegQIDLx/kk5Hg3R7iHAvVZKSUWKWQvTC5X+hZtguutEK1kXZTO/QdOma44Q1kcitNPwaGlLjaZDvi+Yuk2CdvDU214n+NNbpQ68D2Gjawlj+5s35kzDCFXsXi6g89un4JgRx/mAv6OzkjORTJRdv/BSxIDamAm+YSsx4fUdl2ZXs4ySrt96kt5lzzuPMr8OLPv/F8zAsUlyq/43pjhRPyJflMqdn9t36MHuhHvL9U8T6pqnin2DHwZNDRHZ5DRaZZqHtRBnEYjJC6B41D6Ik4S/Y2c1SPfbJJqXkYgyEylQyTWDrlw4KU0uRADPYtQBXP9l+/nSbBYEjpivcabEgDwQUODud04mQ6NrAnkzJGgGN5tCpMqbBiIJQqLWVgJ5v1/pq0T2LaXOE/Zr/VBio/s6PZbdTdMuvxVpLCTwWn4SsxyWYsTSrA9QulA71hyaL8vxHJR6o6YyIDH7y+UDmDHjicjwKPDaH0Zd9DtgtjgYcINfT/mBm1kkrQeewLj0N2xlOPPm4E94iVsJ3/1EikkA2O49tAes1m87/PW7+nwMG6uDlM1hX9WAfaDPh0MvSsV3REEfJmKH8Rz0fbYbuQl/JuYi0L88+KOSLymjo36KUus9a2Dzzg4fMUTnR9vRjFSMC0GCSqGSIb3DQEJFDEgHh4AYQBuAGQAcgBvAGkAZABkAGUAYgB1AGcAawBlAHkwIQYJKoZIhvcNAQkVMRQEElRpbWUgMTc5ODM2Nzg5ODg0MzCCA/EGCSqGSIb3DQEHBqCCA+IwggPeAgEAMIID1wYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBRb+tS7JWguTCxv4rg13Hw48jFhAAICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEE/078RzrSQbyYUfaxhoeQeAggNg7DHJQ59C3mF9rKLT/ik1wqA9QZuyr6SpCpFbRVHxL5dRVwqouwrA7FeVJ00fUqWaE8cFiMi0IkwF62lgpGIEosBtQ+Dl4PuxMIe+T4R3RzcEkg/qx8Fei+917BfVmJKUG5V5oK0d1BLPBO2lTCSulis2v4mMjuVm5+BBcwjmhx52fs9RY4hNZnbOPDRG2HcaGrQDszhAP9zXmMIsgeB/mNCNKzfZPi5Vx8Fye+fWSZYoMj65HSxrvpuHd+8f9+j4H2DoWXjNitIStQRORI1Oe0YbBubFNMY6iAunkszD+FJlbDmDbKF/flg4n0po7/uWvsogZSmlf3wpVQZEp0rwhRyuQrbPhFx3fZgIGw1mqpuyVfm8WIIWudZ2QxLXmx5ty40g3Q7y8aKt/ofZ9I/HoMgNE+ipIsb/8HbCpQXm2xjwBz5FvLz/mnLHVRUo61CqM6bp+y4HvJ2gFpA8f8n6xpdM09Emh96FlUrhOwLesq/tTtUG+Z7UArubfE8as4sWoCUmm9BG/hiYbPrujJB3vAnqSrdYpo7jXu8ZM08od/r6bsZ2Y6DwU0J9+i37nK3ppJNMrLMrn81MpmcGCl8YSikGDaCnsmV1r/Cx8lJtQOV+b6tdkKpxni+ZbH+B5yFxTtrdrC/yfvCCSQSTLgO1ckElsWXUfBtRueQOvsc3Rt9ldy9WbEBU2/VZsJvKjl9TZhO4szBByOa9Np4TInFxlmOtiguW2dxV/EPZ1fTnxT2myND1V18BI7a9cMtUXATCrTzJNja+klMlyztmEMTOc04m/KhD0eWHaUaju+A0UJj3vhVbsif9y2B3Ay1o3OjIJL2slMW1FxII8MgYY6JkeGrnFOJzSPqN1yosGdxFxYdg3d4VmfS0adBmvMkHVY5i3Z5z8y5sBJmgktaAsJjR+Mrj0icWcldOytiQEp7mVM+vkBF1/A/QEX6i3irTDUoITZ9wqIxlOv1clpame7XsS47T3dKqpK4Wy4Vasx8tP73Xp/roHWeuWwxm9H70KOSCZ8PhoXp9YK0Z5DCJ/YuMq19Fl8YIaLPR9oweEiHpeJo7Papc472q5oRwR86JnSIifDxMYFa+Nq/MHd5L9nD766zYs+UgAOyM8rTyuXU1vACGntKx82E9eUPwQb1YHX5ZME0wMTANBglghkgBZQMEAgEFAAQgyaZ8l7Ce3XvKEm5oEXsFZJmGYv/IueMAgRHw+NERdR4EFGd7PC6bNpAPcVBcSPNjgjtaxr4xAgInEA==" | base64 -d > app/key.p12
+          echo "android.useAndroidX=true" > gradle.properties
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'my.diary'
+            compileSdk 34
+            defaultConfig { applicationId 'my.diary'; minSdk 23; targetSdk 34; versionCode 1; versionName '1.0' }
+            signingConfigs { debug { storeFile file('key.p12'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="My Diary" android:theme="@android:style/Theme.Material.Light">
+              <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/my/diary/MainActivity.java <<'EOF'
+          package my.diary;
+          import android.app.*;
+          import android.os.Bundle;
+          import android.view.*;
+          import android.widget.*;
+          import org.json.*;
+          import java.util.*;
 
+          public class MainActivity extends Activity {
+            JSONArray notes;
+            EditText editor;
+            int current = -1;
+
+            public void onCreate(Bundle b) {
+              super.onCreate(b);
+              try { notes = new JSONArray(getPreferences(0).getString("notes", "[]")); }
+              catch (JSONException e) { notes = new JSONArray(); }
+              showList();
+            }
+
+            LinearLayout page() {
+              LinearLayout p = new LinearLayout(this);
+              p.setOrientation(LinearLayout.VERTICAL);
+              p.setPadding(32, 32, 32, 32);
+              setContentView(p);
+              return p;
+            }
+
+            Button button(LinearLayout p, String label, Runnable action) {
+              Button x = new Button(this);
+              x.setText(label);
+              x.setOnClickListener(v -> action.run());
+              p.addView(x);
+              return x;
+            }
+
+            void showList() {
+              editor = null;
+              LinearLayout p = page();
+              button(p, "New entry", () -> open(-1));
+              List<String> rows = new ArrayList<>();
+              for (int i = notes.length() - 1; i >= 0; i--) {
+                JSONObject n = notes.optJSONObject(i);
+                String date = java.text.DateFormat.getDateTimeInstance(2, 3).format(new Date(n.optLong("time")));
+                rows.add(date + "\n" + n.optString("text").split("\n", 2)[0]);
+              }
+              ListView list = new ListView(this);
+              list.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows));
+              list.setOnItemClickListener((a, v, pos, id) -> open(notes.length() - 1 - pos));
+              p.addView(list);
+            }
+
+            void open(int index) {
+              current = index;
+              LinearLayout p = page();
+              button(p, "Save and go back", () -> { save(); showList(); });
+              button(p, "Delete", () -> new AlertDialog.Builder(this)
+                .setMessage("Delete this entry?")
+                .setPositiveButton("Delete", (d, w) -> {
+                  if (current >= 0) notes.remove(current);
+                  store();
+                  showList();
+                })
+                .setNegativeButton("Cancel", null).show());
+              editor = new EditText(this);
+              editor.setHint("Write here...");
+              editor.setGravity(Gravity.TOP);
+              if (index >= 0) editor.setText(notes.optJSONObject(index).optString("text"));
+              p.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
+            }
+
+            void save() {
+              if (editor == null) return;
+              String text = editor.getText().toString();
+              if (text.trim().isEmpty()) return;
+              try {
+                if (current < 0) {
+                  current = notes.length();
+                  notes.put(new JSONObject().put("time", System.currentTimeMillis()));
+                }
+                notes.getJSONObject(current).put("text", text);
+              } catch (JSONException e) { return; }
+              store();
+            }
+
+            void store() { getPreferences(0).edit().putString("notes", notes.toString()).apply(); }
+
+            protected void onPause() { super.onPause(); save(); }
+
+            public void onBackPressed() {
+              if (editor == null) super.onBackPressed();
+              else { save(); showList(); }
+            }
+          }
+          EOF
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyDiary
+          path: app/build/outputs/apk/debug/app-debug.apk
