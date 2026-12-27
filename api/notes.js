@@ -2,8 +2,6 @@ const { MongoClient } = require('mongodb');
 let client;
 
 module.exports = async (req, res) => {
-  const key = process.env.SYNC_KEY;
-  if (!key || req.headers['x-sync-key'] !== key) return res.status(401).send('Wrong passcode');
   if (req.method !== 'POST' || !Array.isArray(req.body)) return res.status(400).send('Bad request');
   try {
     client = client || new MongoClient(process.env.MONGODB_URI);
