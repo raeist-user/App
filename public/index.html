@@ -1,1 +1,52 @@
-
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My App</title>
+<style>body{margin:0;padding:12px;background:#141618;color:#eee;font:16px sans-serif}button,input,textarea{font:inherit;width:100%;box-sizing:border-box;margin:4px 0;padding:12px;border:0;border-radius:8px;background:#2a2d31;color:#eee}textarea{height:65vh}.row{background:#1e2124;padding:10px;margin:6px 0;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<div id="app"></div>
+<script>
+const app=document.getElementById('app'), A=window.Android, UPDATE='https://github.com/raeist-user/App/releases/latest/download/app-debug.apk';
+let saved=localStorage.getItem('notes');
+if(saved===null&&A){saved=A.oldNotes();localStorage.setItem('notes',saved)}
+let notes=JSON.parse(saved||'[]'), screen='home', timer, rec;
+const store=()=>localStorage.setItem('notes',JSON.stringify(notes));
+function el(tag,text,click,parent=app){const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;parent.append(e);return e}
+function clear(name){screen=name;clearTimeout(timer);if(rec){rec.cancel=true;rec.stop();rec=null}app.textContent=''}
+function home(){clear('home');
+  el('button','New entry',()=>edit());
+  el('button','Sync to server',sync);
+  el('button','Chat room',join);
+  el('button','Update app',()=>location.href=UPDATE);
+  [...notes].reverse().forEach(n=>el('div',new Date(n.time).toLocaleString()+'\n'+n.text.split('\n')[0],()=>edit(n)).className='row')}
+function edit(n){clear('edit');
+  el('button','Back',home);
+  el('button','Delete',()=>{if(confirm('Delete this entry?')){notes=notes.filter(x=>x!==n);store();home()}});
+  const t=el('textarea','');t.value=n?n.text:'';
+  t.oninput=()=>{if(!n){n={time:Date.now(),text:''};notes.push(n)}n.text=t.value;store()}}
+async function api(path,body){const r=await fetch(path,body&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error('Server error '+r.status);return r}
+async function sync(){try{await api('/api/notes',notes);alert('Synced!')}catch(e){alert(e.message)}}
+function join(){clear('join');
+  el('button','Back',home);
+  const i=el('input','');i.placeholder='Display name';i.value=localStorage.getItem('name')||(A?A.oldName():'');
+  el('button','Join',()=>{const n=i.value.trim();if(n){localStorage.setItem('name',n);chat(n)}})}
+function chat(name){clear('chat');
+  el('button','Leave',home);
+  const list=el('div',''), input=el('input','');input.placeholder='Message';
+  const send=m=>api('/api/chat',{name,...m}).catch(e=>alert(e.message));
+  el('button','Send',()=>{const text=input.value.trim();if(text){input.value='';send({text})}});
+  const voice=el('button','Record voice',async()=>{
+    if(rec){rec.stop();rec=null;voice.textContent='Record voice';return}
+    try{const s=await navigator.mediaDevices.getUserMedia({audio:true}), r=new MediaRecorder(s,{audioBitsPerSecond:32000}), parts=[];
+      r.ondataavailable=e=>parts.push(e.data);
+      r.onstop=()=>{s.getTracks().forEach(t=>t.stop());if(r.cancel)return;const f=new FileReader();f.onload=()=>send({audio:f.result});f.readAsDataURL(new Blob(parts,{type:r.mimeType}))};
+      r.start();rec=r;voice.textContent='Stop and send';setTimeout(()=>{if(rec===r)voice.click()},30000)
+    }catch(e){alert('Allow the microphone, then tap again')}});
+  let last='';
+  async function poll(){
+    try{const t=await(await api('/api/chat')).text();
+      if(screen!=='chat'||!list.isConnected)return;
+      if(t!==last){last=t;list.textContent='';JSON.parse(t).forEach(m=>el('div',m.name+'\n'+(m.voice?'▶ Voice message':m.text),m.voice&&(async()=>{const a=await(await api('/api/chat?id='+m.id)).text();new Audio(a.startsWith('data:')?a:'data:audio/mp4;base64,'+a).play()}),list).className='row');scrollTo(0,document.body.scrollHeight)}
+    }catch(e){}
+    if(list.isConnected){clearTimeout(timer);timer=setTimeout(poll,3000)}}
+  poll()}
+function back(){if(screen==='home')return false;home();return true}
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+</script>
