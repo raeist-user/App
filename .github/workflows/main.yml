@@ -1,5 +1,7 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -26,7 +28,7 @@ jobs:
           android {
             namespace 'my.diary'
             compileSdk 34
-            defaultConfig { applicationId 'my.diary'; minSdk 26; targetSdk 34; versionCode 3; versionName '3.0' }
+            defaultConfig { applicationId 'my.diary'; minSdk 26; targetSdk 34; versionCode 5; versionName '5.0' }
             signingConfigs { debug { storeFile file('key.p12'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
           }
           EOF
@@ -55,6 +57,7 @@ jobs:
 
           public class MainActivity extends Activity {
             JSONArray notes;
+            static final String SERVER = "https://app-flax-nu-26.vercel.app";
             EditText editor;
             int current = -1;
 
@@ -88,6 +91,8 @@ jobs:
               button(p, "New entry", () -> open(-1));
               button(p, "Sync to server", this::askSync);
               button(p, "Chat room", this::askJoin);
+              button(p, "Update app", () -> startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://github.com/raeist-user/App/releases/latest/download/app-debug.apk"))));
               List<String> rows = new ArrayList<>();
               for (int i = notes.length() - 1; i >= 0; i--) {
                 JSONObject n = notes.optJSONObject(i);
@@ -109,33 +114,19 @@ jobs:
               return e;
             }
 
-            void askSync() {
-              LinearLayout box = new LinearLayout(this);
-              box.setOrientation(LinearLayout.VERTICAL);
-              EditText url = field(box, "https://your-app.vercel.app", getPreferences(0).getString("url", ""));
-              EditText key = field(box, "Passcode", getPreferences(0).getString("key", ""));
-              new AlertDialog.Builder(this).setTitle("Sync").setView(box)
-                .setPositiveButton("Upload", (d, w) -> {
-                  String u = url.getText().toString().trim().replaceAll("/+$", "");
-                  String k = key.getText().toString().trim();
-                  getPreferences(0).edit().putString("url", u).putString("key", k).apply();
-                  upload(u, k, notes.toString());
-                })
-                .setNegativeButton("Cancel", null).show();
-            }
+            void askSync() { upload(SERVER, notes.toString()); }
 
-            void upload(String url, String key, String body) {
+            void upload(String url, String body) {
               toast("Syncing...");
               new Thread(() -> {
                 String result;
                 try {
-                  if (!url.startsWith("https://")) throw new Exception("Address must start with https://");
+                  
                   java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url + "/api/notes").openConnection();
                   c.setConnectTimeout(30000);
                   c.setReadTimeout(30000);
                   c.setRequestMethod("POST");
                   c.setRequestProperty("Content-Type", "application/json");
-                  c.setRequestProperty("x-sync-key", key);
                   c.setDoOutput(true);
                   try (java.io.OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
                   int code = c.getResponseCode();
@@ -159,15 +150,11 @@ jobs:
               LinearLayout box = new LinearLayout(this);
               box.setOrientation(LinearLayout.VERTICAL);
               EditText name = field(box, "Display name", getPreferences(0).getString("name", ""));
-              EditText url = field(box, "https://your-app.vercel.app", getPreferences(0).getString("url", ""));
-              EditText key = field(box, "Chat passcode", getPreferences(0).getString("chatkey", ""));
               new AlertDialog.Builder(this).setTitle("Join chat").setView(box)
                 .setPositiveButton("Join", (d, w) -> {
                   String n = name.getText().toString().trim();
-                  String u = url.getText().toString().trim().replaceAll("/+$", "");
-                  if (n.isEmpty() || !u.startsWith("https://")) { toast("Enter a name and an https:// address"); return; }
-                  getPreferences(0).edit().putString("name", n).putString("url", u)
-                    .putString("chatkey", key.getText().toString().trim()).apply();
+                  if (n.isEmpty()) { toast("Enter a name"); return; }
+                  getPreferences(0).edit().putString("name", n).apply();
                   showChat();
                 })
                 .setNegativeButton("Cancel", null).show();
@@ -203,11 +190,10 @@ jobs:
             }
 
             String http(String query, String body) throws Exception {
-              String url = getPreferences(0).getString("url", "") + "/api/chat" + query;
+              String url = SERVER + "/api/chat" + query;
               java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
               c.setConnectTimeout(30000);
               c.setReadTimeout(30000);
-              c.setRequestProperty("x-chat-key", getPreferences(0).getString("chatkey", ""));
               if (body != null) {
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json");
@@ -355,7 +341,12 @@ jobs:
             }
           }
           EOF
+      - run: sed -i "s/versionCode 5;/versionCode $((GITHUB_RUN_NUMBER + 10));/" app/build.gradle
       - run: gradle assembleDebug
+      - name: Publish for the Update button
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-$GITHUB_RUN_NUMBER" app/build/outputs/apk/debug/app-debug.apk --repo "$GITHUB_REPOSITORY" --title "Build $GITHUB_RUN_NUMBER" --notes "App update" --latest
       - uses: actions/upload-artifact@v4
         with:
           name: MyDiary
